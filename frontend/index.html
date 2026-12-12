@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feladatkezelő – Docker Swarm</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 1.6rem; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input { flex: 1; padding: 10px; font-size: 1rem; border: 1px solid #bbb; border-radius: 6px; }
+  button { padding: 10px 16px; font-size: 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+  li small { color: #888; margin-left: 8px; }
+  li button { background: #dc2626; padding: 4px 10px; font-size: .85rem; }
+  .info { font-size: .85rem; color: #555; background: #f3f4f6; padding: 8px 12px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>📝 Feladatkezelő</h1>
+<p class="info">Frontend (nginx) → Backend API (Flask) → PostgreSQL, Docker Swarmban.<br>
+Ezt a választ kiszolgáló backend konténer: <b id="servedBy">–</b></p>
+
+<form id="form">
+  <input id="title" placeholder="Új feladat..." maxlength="200" required>
+  <button type="submit">Hozzáadás</button>
+</form>
+<ul id="list"></ul>
+
+<script>
+const list = document.getElementById('list');
+async function load() {
+  const r = await fetch('/api/tasks');
+  const data = await r.json();
+  document.getElementById('servedBy').textContent = data.served_by;
+  list.innerHTML = '';
+  for (const t of data.tasks) {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = t.title;
+    const small = document.createElement('small');
+    small.textContent = t.created_at.replace('T', ' ');
+    span.appendChild(small);
+    const del = document.createElement('button');
+    del.textContent = 'Törlés';
+    del.onclick = async () => { await fetch('/api/tasks/' + t.id, {method: 'DELETE'}); load(); };
+    li.append(span, del);
+    list.appendChild(li);
+  }
+}
+document.getElementById('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('title');
+  await fetch('/api/tasks', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                             body: JSON.stringify({title: input.value})});
+  input.value = '';
+  load();
+};
+load();
+</script>
+</body>
+</html>

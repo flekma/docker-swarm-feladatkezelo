@@ -1,0 +1,49 @@
+# Docker Compose – helyi fejlesztés / gyors teszt EGY gépen (Swarm nélkül),
+# és ezzel építjük + töltjük fel az image-eket a registrybe:
+#   docker compose up -d --build   -> futtatás: http://localhost:8081
+#   docker compose down            -> leállítás
+#   docker compose push            -> image-ek feltöltése a localhost:5000 registrybe
+# Az éles (Swarm) telepítés a stack.yml-lel történik.
+services:
+
+  frontend:
+    build: ./frontend
+    image: localhost:5000/feladat-frontend:1.0
+    ports:
+      - "8081:80"
+    depends_on: [backend]
+
+  backend:
+    build: ./backend
+    image: localhost:5000/feladat-backend:1.0
+    environment:
+      DB_HOST: db
+      DB_NAME: feladatok
+      DB_USER: app
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: feladatok
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - db-data-dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d feladatok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data-dev:
+
+secrets:
+  db_password:
+    environment: DB_PASSWORD   # a .env fájlból jön (minta: .env.example), nincs a repóban

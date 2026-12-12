@@ -1,0 +1,68 @@
+# Docker Swarm stackfájl – telepítés: docker stack deploy -c stack.yml projekt
+services:
+
+  frontend:
+    image: localhost:5000/feladat-frontend:1.0
+    ports:
+      - "8080:80"            # Egyedül ez van publikálva (webes belépési pont)
+    networks: [appnet]
+    deploy:
+      replicas: 2            # állapotmentes, 2 replika
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        parallelism: 1
+        delay: 5s
+
+  backend:
+    image: localhost:5000/feladat-backend:1.0
+    environment:
+      DB_HOST: db            # a DB-t service-név alapján éri el
+      DB_NAME: feladatok
+      DB_USER: app
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    networks: [appnet]
+    deploy:
+      replicas: 2            # állapotmentes, 2 replika (skálázható 3-ra)
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        parallelism: 1
+        delay: 5s
+
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: feladatok
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data   # tartós volume
+    networks: [appnet]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d feladatok"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      replicas: 1            # állapottartó, 1 példány
+      restart_policy:
+        condition: any
+        delay: 5s
+      placement:
+        constraints: [node.role == manager]   # mindig ugyanazon a node-on (a volume ott van)
+
+networks:
+  appnet:
+    driver: overlay
+
+volumes:
+  db-data:
+
+secrets:
+  db_password:
+    external: true           # előre létrehozva: docker secret create db_password -
